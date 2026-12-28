@@ -1757,3 +1757,36 @@ button {
 .toast-close:hover {
   color: var(--white);
 }
+
+/* SRS CS04 Saved Resolution Banner & CS08 Waiting Confirmation Notice */
+.saved-solution-box {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: 7px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+.saved-solution-hdr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--success-text);
+  margin-bottom: 3px;
+}
+.saved-solution-text {
+  font-size: 11.5px;
+  color: var(--black);
+  white-space: pre-line;
+}
+.resolved-wait-note {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--blue-50);
+  border: 1px solid var(--blue-200);
+  font-size: 11.5px;
+  color: var(--blue-900);
+}

@@ -3,7 +3,7 @@
    Interactive Functional Hi-Fi Prototype (localStorage + Reset Demo Data)
    ========================================================================== */
 
-const STORAGE_KEY = "it_support_cs_ucp3_state_v2";
+const STORAGE_KEY = "it_support_cs_ucp3_state_v3";
 
 const CATEGORIES = [
   { group: "IT SUPPORT", name: "Network & Infrastructure", prefix: "NI", desc: "Wi-Fi, LAN, internet connection & server" },
@@ -797,6 +797,13 @@ function renderMessagesView() {
             ${ui.attachmentOpen ? renderAttachmentDrawer(selected) : ''}
           </div>
 
+          ${selected.done && selected.solution ? `
+            <div class="saved-solution-box">
+              <div class="saved-solution-hdr">${SVG_CHECK} <span>Saved Resolution (CS04 History)</span></div>
+              <div class="saved-solution-text">${escapeHtml(selected.solution)}</div>
+            </div>
+          ` : ''}
+
           ${linkedTicket && linkedTicket.status === "Resolved" && !linkedTicket.reporterConfirmed ? `
             <div class="sim-reporter-bar">
               <span><strong>Simulasi CS08:</strong> Tiket <strong>${linkedTicket.id}</strong> berstatus <em>Resolved</em> dan menunggu konfirmasi pelapor.</span>
@@ -890,6 +897,8 @@ function renderAttachmentDrawer(msg) {
    ========================================================================== */
 function renderTicketsView(isMonitor) {
   const filtered = db.tickets.filter(t => {
+    // SRS CS07 AC 1: Monitor Progress shows assigned tickets (exclude Unassigned)
+    if (isMonitor && t.status === "Unassigned") return false;
     if (ui.tblStatusFilter !== "All") {
       if (ui.tblStatusFilter === "Incompleted" && !["Unassigned", "Assigned", "In Progress"].includes(t.status)) return false;
       else if (ui.tblStatusFilter === "Completed" && !["Resolved", "Done"].includes(t.status)) return false;
@@ -936,7 +945,7 @@ function renderTicketsView(isMonitor) {
           </button>
           ${ui.openDropdown === 'incompleted' ? `
             <div class="dropdown-menu">
-              ${["Unassigned", "Assigned", "In Progress"].map(st => `
+              ${(isMonitor ? ["Assigned", "In Progress"] : ["Unassigned", "Assigned", "In Progress"]).map(st => `
                 <button class="dropdown-item ${ui.tblStatusFilter === st ? 'selected' : ''}" onclick="setTblStatus('${st}')">${st}</button>
               `).join("")}
             </div>
@@ -1009,7 +1018,10 @@ function renderTicketsView(isMonitor) {
               <td>${escapeHtml(t.category)}</td>
               <td class="${isMonitor ? '' : 'cell-ellipsis'}" title="${escapeHtml(isMonitor ? t.assignedTo : t.complaint)}">${escapeHtml(isMonitor ? t.assignedTo : t.complaint)}</td>
               <td class="${isMonitor ? 'cell-ellipsis' : ''}" title="${escapeHtml(isMonitor ? t.latestProgress : t.date)}">${escapeHtml(isMonitor ? t.latestProgress : t.date)}</td>
-              <td><span class="badge ${ageBadgeClass(t.age)}">${escapeHtml(t.age)}</span></td>
+              <td>
+                <span class="badge ${ageBadgeClass(t.age)}">${escapeHtml(t.age)}</span>
+                <div style="font-size:10px; color:var(--grey-700); margin-top:2px;">${escapeHtml(t.ageDays)}</div>
+              </td>
               <td><span class="badge ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span></td>
               ${!isMonitor ? `<td>${escapeHtml(t.assignedTo)}</td>` : ''}
               <td>
@@ -1107,6 +1119,11 @@ function renderTicketDetailView() {
           <div class="td-meta-label">Complaint</div>
           <div style="font-size:13px; color:var(--black);">${escapeHtml(t.complaint)}</div>
           ${t.notes ? `<div style="font-size:12px; color:var(--grey-700); margin-top:6px;"><strong>Additional Notes:</strong> ${escapeHtml(t.notes)}</div>` : ''}
+          ${t.status === "Resolved" && !t.reporterConfirmed ? `
+            <div class="resolved-wait-note">
+              Tiket telah ditandai <strong>Resolved</strong> oleh Staff IT. Klik <strong>Contact Reporter</strong> untuk memberitahu pelapor agar melakukan pengecekan &amp; konfirmasi penyelesaian sebelum menekan <strong>Mark as Done</strong>.
+            </div>
+          ` : ''}
         </div>
       </div>
 
@@ -1526,9 +1543,23 @@ function submitMarkDone(msgId) {
   if (!m) return;
   m.done = true;
   m.solution = val;
+
+  // SRS CS04 AC 4 & CS09: Simpan solusi ke riwayat Previous Solutions agar bisa dicari/disalin lagi
+  const newSolId = `SOL-2026-${String(db.solutions.length + 42).padStart(3, "0")}`;
+  db.solutions.unshift({
+    id: newSolId,
+    fromTicket: m.ticketId || "Direct CS",
+    resolvedDate: "12 Mar 2026",
+    title: m.complaint.slice(0, 72),
+    summary: val.split("\n")[0].slice(0, 80),
+    category: m.category || "Network & Infrastructure",
+    staffId: "st-dimas",
+    steps: val.split("\n").map(s => s.replace(/^\d+\.\s*/, "").trim()).filter(Boolean)
+  });
+
   saveData();
   closeModal();
-  showToast("Complaint Marked as Done", "Solution saved and status updated to Done.");
+  showToast("Complaint Marked as Done", "Solution saved to history and status updated to Done.");
   render();
 }
 
