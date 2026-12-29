@@ -1621,7 +1621,7 @@ function openCreateTicketModal(msgId) {
 
     <div class="form-field">
       <label class="form-label">Additional Notes (Optional)</label>
-      <input class="form-input" id="ctNotes" placeholder="Tambahkan catatan teknis untuk Staff IT..." />
+      <input class="form-input" id="ctNotes" value="Lampu indikator Wi-Fi di laptop pelapor muncul tanda seru kuning di Lantai 2." placeholder="Tambahkan catatan teknis untuk Staff IT..." />
     </div>
 
     <div class="modal-footer">
@@ -1706,7 +1706,7 @@ function openUpdateTicketModal(ticketId) {
 
     <div class="form-field">
       <label class="form-label">Additional Notes</label>
-      <textarea class="form-textarea" id="utNotes" placeholder="Contoh: Indikator Wi-Fi di laptop pelapor muncul tanda seru kuning di Lantai 2...">${escapeHtml(t.notes || '')}</textarea>
+      <textarea class="form-textarea" id="utNotes" placeholder="Contoh: Indikator Wi-Fi di laptop pelapor muncul tanda seru kuning di Lantai 2...">${escapeHtml(t.notes || 'Lampu indikator Wi-Fi di laptop pelapor muncul tanda seru kuning di Lantai 2.')}</textarea>
     </div>
 
     <div class="modal-footer">
