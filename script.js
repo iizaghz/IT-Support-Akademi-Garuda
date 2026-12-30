@@ -632,12 +632,28 @@ document.addEventListener("click", () => {
    MAIN RENDER DISPATCHER
    ========================================================================== */
 function render() {
+  const activeEl = document.activeElement;
+  const activeId = activeEl && ["msgSearchInput", "tblSearchInput", "solSearchInput", "replyInput"].includes(activeEl.id) ? activeEl.id : null;
+  const selStart = activeId && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
+  const selEnd = activeId && typeof activeEl.selectionEnd === "number" ? activeEl.selectionEnd : null;
+
   const root = document.getElementById("workspaceRoot");
   if (ui.route === "messages") root.innerHTML = renderMessagesView();
   else if (ui.route === "tickets") root.innerHTML = renderTicketsView(false);
   else if (ui.route === "monitor") root.innerHTML = renderTicketsView(true);
   else if (ui.route === "ticket-detail") root.innerHTML = renderTicketDetailView();
   else if (ui.route === "solutions") root.innerHTML = renderSolutionsView();
+
+  // Restore focus & cursor position so live search typing is 100% smooth
+  if (activeId) {
+    const nextEl = document.getElementById(activeId);
+    if (nextEl) {
+      nextEl.focus();
+      if (selStart !== null && selEnd !== null && typeof nextEl.setSelectionRange === "function") {
+        nextEl.setSelectionRange(selStart, selEnd);
+      }
+    }
+  }
 
   // Auto-scroll chat to bottom when viewing conversation
   const chatEl = document.getElementById("chatScroll");
@@ -694,7 +710,7 @@ function renderMessagesView() {
         <div class="panel-heading">Complaint Message List</div>
         <div class="search-box">
           ${SVG_SEARCH_20}
-          <input class="search-input" type="text" placeholder="Search reporter or complaint..." value="${escapeHtml(ui.msgSearch)}" oninput="onMsgSearch(this.value)" />
+          <input id="msgSearchInput" class="search-input" type="text" placeholder="Search reporter or complaint..." value="${escapeHtml(ui.msgSearch)}" oninput="onMsgSearch(this.value)" />
         </div>
 
         <div class="filter-row">
@@ -932,7 +948,7 @@ function renderTicketsView(isMonitor) {
       <div class="table-search-wrap">
         <div class="search-box">
           ${SVG_SEARCH_20}
-          <input class="search-input" type="text" placeholder="Search Ticket ID, reporter, or complaint..." value="${escapeHtml(ui.tblSearch)}" oninput="onTblSearch(this.value)" />
+          <input id="tblSearchInput" class="search-input" type="text" placeholder="Search Ticket ID, reporter, or complaint..." value="${escapeHtml(ui.tblSearch)}" oninput="onTblSearch(this.value)" />
         </div>
       </div>
 
@@ -1209,7 +1225,7 @@ function renderSolutionsView() {
       <section class="list-panel">
         <div class="search-box">
           ${SVG_SEARCH_20}
-          <input class="search-input" type="text" placeholder="Search keyword (e.g. Wi-Fi, login)..." value="${escapeHtml(ui.solSearch)}" oninput="onSolSearch(this.value)" />
+          <input id="solSearchInput" class="search-input" type="text" placeholder="Search keyword (e.g. Wi-Fi, login)..." value="${escapeHtml(ui.solSearch)}" oninput="onSolSearch(this.value)" />
         </div>
 
         <div class="filter-wrap" onclick="event.stopPropagation()">
