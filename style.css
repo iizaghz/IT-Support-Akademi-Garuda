@@ -1151,7 +1151,14 @@ button {
   margin-bottom: 14px;
   flex-shrink: 0;
 }
+.table-toolbar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .table-search-wrap {
+  flex: 1;
   max-width: 340px;
 }
 

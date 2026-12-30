@@ -945,11 +945,18 @@ function renderTicketsView(isMonitor) {
     </div>
 
     <div class="table-toolbar">
-      <div class="table-search-wrap">
-        <div class="search-box">
-          ${SVG_SEARCH_20}
-          <input id="tblSearchInput" class="search-input" type="text" placeholder="Search Ticket ID, reporter, or complaint..." value="${escapeHtml(ui.tblSearch)}" oninput="onTblSearch(this.value)" />
+      <div class="table-toolbar-top">
+        <div class="table-search-wrap">
+          <div class="search-box">
+            ${SVG_SEARCH_20}
+            <input id="tblSearchInput" class="search-input" type="text" placeholder="Search Ticket ID, reporter, or complaint..." value="${escapeHtml(ui.tblSearch)}" oninput="onTblSearch(this.value)" />
+          </div>
         </div>
+        ${!isMonitor ? `
+          <button class="btn btn-primary" onclick="openStandaloneCreateTicketModal()">
+            ${SVG_PLUS} Create Ticket
+          </button>
+        ` : ''}
       </div>
 
       <div class="filter-row" onclick="event.stopPropagation()">
@@ -1699,6 +1706,115 @@ function submitCreateTicket(msgId) {
   saveData();
   closeModal();
   showToast("Ticket Created Successfully", `Ticket ${ticketId} created and sent to ${m.reporter}.`);
+  render();
+}
+
+/* CS05/CS06: Standalone Create Ticket Modal from Complaint Tickets page */
+function openStandaloneCreateTicketModal() {
+  const defaultCat = "Network & Infrastructure";
+  const nextId = !db.tickets.some(t => t.id === "NI-12") ? "NI-12" : generateNextTicketId(defaultCat);
+  openModal(`
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title">Create Ticket</div>
+        <div class="modal-sub">Buat tiket keluhan eskalasi baru untuk diteruskan ke Staff IT</div>
+      </div>
+      <button class="modal-close-btn" onclick="closeModal()">${SVG_CLOSE}</button>
+    </div>
+
+    <div class="form-grid-2">
+      <div class="form-field">
+        <label class="form-label">Ticket ID (Auto-generated)</label>
+        <input class="form-input" id="sctTicketId" value="${escapeHtml(nextId)}" readonly />
+      </div>
+      <div class="form-field">
+        <label class="form-label">Category</label>
+        <select class="form-input" id="sctCategory" onchange="document.getElementById('sctTicketId').value = generateNextTicketId(this.value)">
+          ${CATEGORIES.filter(c => c.group === "IT SUPPORT").map(c => `<option value="${c.name}" ${c.name === defaultCat ? 'selected' : ''}>${c.name}</option>`).join("")}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-grid-2">
+      <div class="form-field">
+        <label class="form-label">Reporter</label>
+        <input class="form-input" id="sctReporter" placeholder="Nama pelapor..." value="Rizky Pratama" oninput="onStandaloneTicketInput()" />
+      </div>
+      <div class="form-field">
+        <label class="form-label">Contact</label>
+        <input class="form-input" id="sctContact" placeholder="08xx-xxxx-xxxx" value="0812-3456-7890" />
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label class="form-label">Complaint</label>
+      <textarea class="form-textarea" id="sctComplaint" style="min-height:68px;" placeholder="Tuliskan detail keluhan..." oninput="onStandaloneTicketInput()">Wi-Fi di perpustakaan tidak dapat digunakan sejak pagi. Perangkat saya tersambung tetapi tidak ada internet.</textarea>
+    </div>
+
+    <div class="form-field">
+      <label class="form-label">Additional Notes (Optional)</label>
+      <input class="form-input" id="sctNotes" value="Lampu indikator Wi-Fi di laptop pelapor muncul tanda seru kuning di Lantai 2." placeholder="Tambahkan catatan teknis untuk Staff IT..." />
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="confirmStandaloneTicketBtn" onclick="submitStandaloneCreateTicket()">${SVG_PLUS} Create Ticket</button>
+    </div>
+  `);
+}
+
+function onStandaloneTicketInput() {
+  const btn = document.getElementById("confirmStandaloneTicketBtn");
+  const rep = (document.getElementById("sctReporter")?.value || "").trim();
+  const comp = (document.getElementById("sctComplaint")?.value || "").trim();
+  if (!btn) return;
+  const ok = rep.length > 0 && comp.length > 0;
+  btn.disabled = !ok;
+  btn.className = `btn ${ok ? 'btn-primary' : 'btn-disabled'}`;
+}
+
+function submitStandaloneCreateTicket() {
+  const ticketId = document.getElementById("sctTicketId").value.trim();
+  const category = document.getElementById("sctCategory").value;
+  const reporter = document.getElementById("sctReporter").value.trim();
+  const contact = document.getElementById("sctContact").value.trim() || "-";
+  const complaint = document.getElementById("sctComplaint").value.trim();
+  const notes = document.getElementById("sctNotes").value.trim();
+  if (!reporter || !complaint) return;
+
+  const newTicket = {
+    id: ticketId,
+    reporter,
+    contact,
+    category,
+    complaint,
+    date: "12 Mar 2026, " + nowTimeStr(),
+    age: "New",
+    ageDays: "0 working days",
+    status: "Unassigned",
+    assignedTo: "-",
+    latestProgress: "Menunggu penugasan Staff IT",
+    notes,
+    reporterConfirmed: false,
+    reminders: [],
+    progress: [
+      { date: "12 Mar 2026, " + nowTimeStr(), tag: "Working Day 1 · Created", text: "Tiket dibuat oleh CS Iza melalui halaman Complaint Tickets." }
+    ]
+  };
+  db.tickets.unshift(newTicket);
+
+  // Sync to matching message conversation if reporter exists
+  const matchedMsg = db.messages.find(m => m.reporter.toLowerCase() === reporter.toLowerCase() && !m.ticketId);
+  if (matchedMsg) {
+    matchedMsg.category = category;
+    matchedMsg.ticketId = ticketId;
+    if (matchedMsg.status === "Unread") matchedMsg.status = "Read";
+    matchedMsg.chat.push({ type: "ticket", date: "12 Mar 2026", time: nowTimeStr(), ticketId, category });
+  }
+
+  saveData();
+  closeModal();
+  showToast("Ticket Created Successfully", `Ticket ${ticketId} created for ${reporter}.`);
   render();
 }
 
